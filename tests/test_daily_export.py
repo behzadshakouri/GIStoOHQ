@@ -95,3 +95,56 @@ def test_reproduces_the_sligo_development_daily_csv(tmp_path):
         if a["q_mm_h"]:
             assert math.isclose(float(a["q_mm_h"]), float(b["q_mm_h"]), rel_tol=1e-8)
         assert a["q_flag"] == b["q_flag"]
+
+@pytest.mark.parametrize('bad', [-1.0, float('nan'), float('inf'), -float('inf')])
+def test_valid_hourly_values_must_be_finite_nonnegative(bad):
+    with pytest.raises(WatershedDataError):
+        build_daily_rows(hours(DAY0, 24, bad), area_m2=1e6)
+    with pytest.raises(WatershedDataError):
+        build_daily_rows(hours(DAY0, 24, 1), area_m2=1e6, discharge_rows=hours(DAY0, 24, bad))
+
+@pytest.mark.parametrize('bad', [0, -1, float('nan'), float('inf')])
+def test_area_must_be_finite_positive(bad):
+    with pytest.raises(WatershedDataError):
+        build_daily_rows(hours(DAY0, 24, 1), area_m2=bad)
+
+@pytest.mark.parametrize('bad', [-1.0, float('inf'), -float('inf')])
+def test_invalid_daily_discharge_is_rejected(bad):
+    with pytest.raises(WatershedDataError):
+        build_daily_rows(hours(DAY0, 24, 1), area_m2=1e6, usgs_daily_rows=[('2015-01-01', bad, 'A')])
+
+
+def test_source_readers_skip_excluded_payload_before_numeric_parse(tmp_path, monkeypatch):
+    from ohqbuilder.watershed_data import daily_export as module
+    rain, q, rdb = [tmp_path / n for n in ('rain.csv', 'q.csv', 'q.rdb')]
+    cutoff = DAY0 + 86400
+    rain.write_text('interval_start_epoch_seconds,rain_mm,valid\n'+''.join(f'{DAY0+i*3600},1,1\n' for i in range(24))+f'{cutoff},EXCLUDED,1\n')
+    q.write_text('epoch_seconds,q_m3_s,discharge_valid\n'+''.join(f'{DAY0+i*3600},1,1\n' for i in range(24))+f'{cutoff},EXCLUDED,1\n')
+    # Includes a partial daily interval crossing the cutoff and a fully excluded day.
+    rdb.write_text('USGS\t1\t2015-01-01\t1\tA\nUSGS\t1\t2015-01-02\tEXCLUDED\tA\n')
+    original_float = float
+    def guarded_float(value):
+        assert value != 'EXCLUDED', 'Excluded observation payload was parsed'
+        return original_float(value)
+    monkeypatch.setattr(module, 'float', guarded_float, raising=False)
+    out = tmp_path / 'out.csv'
+    assert export_daily(rain, out, area_m2=1e6, discharge_intervals_csv=q, usgs_daily_rdb=rdb, end_epoch_exclusive=cutoff)==1
+    assert len(module._read_usgs_rdb(rdb, end_epoch_exclusive=cutoff-1))==0
+
+
+def test_included_junk_fails_and_invalid_flag_is_missing(tmp_path):
+    from ohqbuilder.watershed_data.daily_export import _read_csv_rows
+    p=tmp_path/'rain.csv'
+    p.write_text(f't,r,v\n{DAY0},bad,1\n')
+    with pytest.raises(WatershedDataError):
+        list(_read_csv_rows(p,'t','r','v'))
+    p.write_text(f't,r,v\n{DAY0},bad,0\n')
+    row=list(_read_csv_rows(p,'t','r','v'))[0]
+    assert row[2] is False and math.isnan(row[1])
+
+
+def test_aggregate_overflow_and_invalid_cutoff_rejected_before_io(tmp_path):
+    with pytest.raises(WatershedDataError):
+        build_daily_rows(hours(DAY0,24,1e308),area_m2=1e6)
+    with pytest.raises(WatershedDataError):
+        export_daily(tmp_path/'must_not_be_opened.csv',tmp_path/'out.csv',area_m2=1e6,end_epoch_exclusive=float('nan'))
