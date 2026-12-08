@@ -111,6 +111,14 @@ def build_parser() -> argparse.ArgumentParser:
     basin_forcing.add_argument("--output", required=True)
     basin_forcing.add_argument("--resume", action="store_true")
     basin_forcing.add_argument("--max-download-mb", type=float, default=512)
+    daily_export = data_sub.add_parser("daily-export", help="Aggregate hourly rain (and optional discharge) to the daily CSV read by HydroPINN's daily-simulation mode.")
+    daily_export.add_argument("--rainfall", required=True, help="GaugeBasinForcing-v1 rainfall.csv")
+    daily_export.add_argument("--output", required=True)
+    daily_export.add_argument("--area-m2", required=True, type=float)
+    daily_export.add_argument("--discharge-intervals", default=None, help="native intervals.csv with epoch_seconds,q_m3_s,discharge_valid")
+    daily_export.add_argument("--usgs-daily", default=None, help="USGS daily-value RDB for years without hourly discharge")
+    daily_export.add_argument("--day-offset-hours", type=int, default=5)
+    daily_export.add_argument("--end-epoch-exclusive", type=int, default=None, help="read nothing at or after this epoch (sealed period)")
     data_init = data_sub.add_parser("init-site", help="Create a generic watershed SiteSpec.")
     data_init.add_argument("--site-spec", required=True)
     data_init.add_argument("--site-id", required=True)
@@ -1300,6 +1308,11 @@ def main(argv: list[str] | None = None) -> int:
                 result = acquire_basin_forcing(args.site_spec, args.basin, args.output,
                                               resume=args.resume, max_download_mb=args.max_download_mb, station_id=args.station_id)
                 print(f"Basin forcing package: {result}")
+            elif args.data_command == "daily-export":
+                from .watershed_data.daily_export import export_daily
+                count = export_daily(args.rainfall, args.output, area_m2=args.area_m2, discharge_intervals_csv=args.discharge_intervals, usgs_daily_rdb=args.usgs_daily,
+                                     day_offset_hours=args.day_offset_hours, end_epoch_exclusive=args.end_epoch_exclusive)
+                print(f"Daily export: {count} days written to {args.output}")
             elif args.data_command == "init-site":
                 result = write_site_spec(
                     args.site_spec,

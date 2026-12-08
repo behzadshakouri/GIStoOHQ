@@ -76,3 +76,10 @@ separate OHQ Watershed Models folder is needed or authorized.
 Sources:
 - https://registry.opendata.aws/noaa-nws-aorc/ (hour-ending rain, units, source changes)
 - https://www.climatologylab.org/gridmet.html (reference ET and 07UTC day)
+
+## Daily export for HydroPINN's daily-simulation mode
+
+`ohqbuild data daily-export` aggregates the hourly rainfall CSV above (and, optionally, hourly native discharge and USGS daily means for earlier years) to the daily CSV read by
+HydroPINN's daily mode: `day_start_utc,rain_mm,q_mm_h,q_source,q_flag`. A day is the local standard day (default UTC-5, 05:00Z to 05:00Z); a day with any missing or invalid hourly
+rain value is dropped, hourly discharge needs all 24 valid hours, hourly values take precedence over daily means, and `--end-epoch-exclusive` keeps a sealed period unread.
+Rain is an input only; discharge is the target and is never required. The command reproduces the Sligo development `daily.csv` (5,491 days) exactly in `tests/test_daily_export.py`.
