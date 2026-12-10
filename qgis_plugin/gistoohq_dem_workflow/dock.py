@@ -960,6 +960,7 @@ class DemWorkflowDock:
             "QC output": str(workspace / "watershed_package/quality_control/temporal.json"),
             "Provenance output": str(workspace / "watershed_package/provenance/temporal.json"),
             "HydroPINN output": str(workspace / "hydropinn"),
+            "HydroPINN executable": "",
             "All-data workspace": str(workspace),
             "Gauge basin polygon": "", "Basin weather folder": str(workspace / "basin_weather"),
             "Weather download limit (MB)": "512",
@@ -983,6 +984,8 @@ class DemWorkflowDock:
                 form.addRow(label, field)
         refresh_box = QCheckBox("Refresh provider responses (ignore reusable cache)")
         form.addRow(refresh_box)
+        open_warnings_box = QCheckBox("Open warning-level QC exports only after reviewing their reports")
+        form.addRow(open_warnings_box)
         form_layout.addLayout(form)
         buttons_widget = QWidget(form_widget)
         from qgis.PyQt.QtWidgets import QGridLayout
@@ -999,6 +1002,15 @@ class DemWorkflowDock:
                     return
                 fields["Selected USGS station ID"].setText(station)
                 self.log.append(f"Selected USGS station from reconnaissance: {station}")
+                return
+            if action == "open-hydropinn":
+                from ohqbuilder.watershed_data.hydropinn_launcher import open_in_hydropinn
+                from ohqbuilder.watershed_data.schemas import WatershedDataError
+                try:
+                    open_in_hydropinn(fields["HydroPINN output"].text(), fields["HydroPINN executable"].text(), allow_warnings=open_warnings_box.isChecked())
+                    self.log.append("Opened validated export in HydroPINN; no training started.")
+                except (OSError, ValueError, WatershedDataError) as exc:
+                    self.log.append(f"Cannot open HydroPINN: {exc}")
                 return
             site_path = Path(fields["SiteSpec"].text()).expanduser()
             if action == "init-site" and site_path.is_file():
@@ -1063,6 +1075,7 @@ class DemWorkflowDock:
             ("Resume basin weather", "basin-forcing-resume"),
             ("Freeze Package", "freeze"), ("Validate Package", "validate-package"),
             ("Export HydroPINN", "export-hydropinn"),
+            ("Open in HydroPINN", "open-hydropinn"),
             ("RUN ALL DATA STEPS", "run"),
             ("RUN WEATHER/PET TO EXPORT", "run-weather"),
             ("Download Forecast Archive", "download-forecast"),

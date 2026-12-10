@@ -2006,6 +2006,7 @@ class LauncherApp:
             ),
             "Package": tk.StringVar(value=str(workspace_default / "watershed_package")),
             "HydroPINN output": tk.StringVar(value=str(workspace_default / "hydropinn")),
+            "HydroPINN executable": tk.StringVar(value=""),
             "All-data workspace": tk.StringVar(value=str(workspace_default)),
             "Gauge basin polygon": tk.StringVar(value=""),
             "Basin weather folder": tk.StringVar(value=str(workspace_default / "basin_weather")),
@@ -2174,6 +2175,9 @@ class LauncherApp:
             content, text="Refresh provider responses (ignore reusable cache)",
             variable=refresh_var,
         ).grid(row=form_end_row + 1, column=0, columnspan=3, sticky="w", padx=10, pady=4)
+        open_hydropinn_warnings_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(content, text="Open warning-level QC exports only after reviewing their reports", variable=open_hydropinn_warnings_var).grid(row=row, column=0, columnspan=3, sticky="w", padx=10)
+        row += 1
         require_qc_pass_var = tk.BooleanVar(value=False)
         tk.Checkbutton(
             content, text="Require passing package QC for HydroPINN export",
@@ -2207,6 +2211,14 @@ class LauncherApp:
                     return
                 variables["Selected USGS station ID"].set(station)
                 self.messages.put(f"Selected USGS station from reconnaissance: {station}\n")
+                return
+            if action == "open-hydropinn":
+                from ..watershed_data.hydropinn_launcher import open_in_hydropinn
+                try:
+                    open_in_hydropinn(variables["HydroPINN output"].get(), variables["HydroPINN executable"].get(), allow_warnings=open_hydropinn_warnings_var.get())
+                    self.messages.put("Opened the validated export in HydroPINN; no training was started.\n")
+                except (OSError, ValueError, WatershedDataError) as exc:
+                    self.messages.put(f"ERROR: {exc}\n")
                 return
             site_path = Path(variables["SiteSpec"].get()).expanduser()
             if action == "init-site" and site_path.is_file():
@@ -2297,6 +2309,7 @@ class LauncherApp:
             ("Freeze Package", "freeze"),
             ("Validate Package", "validate-package"),
             ("Export HydroPINN", "export-hydropinn"),
+            ("Open in HydroPINN", "open-hydropinn"),
             ("RUN ALL DATA STEPS", "run"),
             ("RUN WEATHER/PET TO EXPORT", "run-weather"),
             ("Inspect Data Status", "status"),

@@ -231,6 +231,14 @@ or bathymetric data.
 
 ## Optional watershed observations and HydroPINN handoff
 
+The desktop and QGIS data dialogs offer **Open in HydroPINN** for reviewed exports.
+Select the HydroPINN executable (or set `HYDROPINN_EXECUTABLE`). The bridge checks
+QC, temporal checksums and native input compatibility before opening the package;
+it never starts training. Warning-level packages require explicit review.
+See [HydroPINN integration](https://github.com/behzadshakouri/HydroPINN/blob/main/docs/GISTOOHQ_INTEGRATION.md)
+for installation and the reciprocal downloader workflow.
+
+
 `ohqbuild data` manages a separate provider-neutral data path for USGS discharge,
 NASA POWER meteorology and PET/ET, archived forecasts, temporal harmonization,
 quality control, immutable source objects, portable packages, and deterministic
